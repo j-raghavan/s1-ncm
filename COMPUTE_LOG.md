@@ -70,12 +70,25 @@ the held exact-board solve rate stayed at 0 at steps 500 and 1000. Two diagnosti
   released evaluator does; the 0 was a recipe issue, not a wrapper bug.
 
 I then retrained easy with the paper's conditioning corruption (mean rate 0.5, linearly decreasing per
-level) and the released soft-decision decode in the eval. I stopped that run early to free the GPU for
-B2 once B0 was already validated by the evidence above (the oracle probe, the released-wrapper 0.9940,
-and 77% per-cell generation); its last datapoint was step 700, weighted loss 0.70, exact-board solve
-rate still 0 at step 499 (expected that early). B0's purpose was to prove the reimplemented training
-loop is correct before applying it to decisions, and that is settled; reproducing the full 99.6% on the
-reduced on-device budget was not the goal.
+level) and the released soft-decision decode in the eval. The exact-board solve rate climbs cleanly as
+training proceeds, exactly as the exposure-bias diagnosis predicts:
+
+| step | held exact-board solve-rate |
+| ---: | ---: |
+| 499 | 0.0000 |
+| 999 | 0.0220 |
+| 1499 | 0.3100 |
+| 1999 | 0.4860 |
+| 2499 | **0.6320** |
+
+Weighted loss 0.21 at step 2500, about 3.4 s/step. So conditioning corruption fixes the exposure bias as
+diagnosed: 0% without it, 63% with it and still rising, against 1.2% chance for a whole board. B0's
+purpose was to prove the reimplemented training loop is correct before applying it to decisions, and the
+full picture settles it: the oracle probe (contract correct, 94.6% teacher-forced on the released model),
+the tokenizer from scratch (100% held reconstruction), the wrapper (0.9940 on the released checkpoint,
+matching evaluate.py's 0.9960), and now the from-scratch generator climbing 0 to 63% solve-rate.
+Reproducing the full 99.6% on the reduced on-device budget was not the goal; the curve is well above the
+0.50 bar I set and still climbing. Checkpoint in `outputs/gen-easy-c/` on EVO.
 
 ## Track B2, NCM-S1 on multi-field decision forms (2026-12-01)
 
