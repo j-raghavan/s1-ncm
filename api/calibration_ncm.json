@@ -1,0 +1,6 @@
+{
+  "_note": "Per-task calibration for single-field NCM-S1, fit on the custom dev split only (ncm.eval_single), the same discipline the parent s1 uses. choice and score are temperature scaling on the option logits; noul is the equivalent as a Platt transform of the yes/no logit (a = 1/T, b = 0). The fit lands at the search ceiling T = 6.0 for every task, the signature of an overconfident model: calibration pulls the overall test ECE from 0.485 to 0.105 without changing accuracy.",
+  "choice": {"temperature": 6.0},
+  "score": {"temperature": 6.0},
+  "noul": {"a": 0.16666666666666666, "b": 0.0}
+}
