@@ -53,3 +53,35 @@ both to pretrain the generator and as the JevBench tie-in to the rest of the fam
   `ncm/` with attribution; my training loop and decision adaptation sit on top.
 - s1 `decision_loss` and the JevBench + custom scorer and calibration, carried from the parent project.
 - The published s1 decision data, reused unchanged as the training targets.
+
+## NCM-S1 architecture (resolved): conditional NCM, the XSum template
+
+Grounding the design in the real data settled the architecture. The published decision rows are single
+questions with small option sets (2 for yes/no, 4 to 5 for choice), each with a soft target. A single
+categorical has no coarse-to-fine hierarchy, which confirms two things: the genuine NCM showcase is
+multi-field forms, and the right reference architecture is the paper's **conditional** setup (XSum
+summarization, WMT translation), not Sudoku.
+
+NCM-S1 is a scaled-down XSum-style conditional NCM:
+
+- **One shared text tokenizer** (GPT-2 style) for both the context and the answer, exactly as XSum uses
+  GPT-2 for both article and summary. In sudoku the prefix and target shared a vocab; here the shared
+  vocab is text.
+- **Prefix = the decision context**: the rendered `state` + `question` instructions + lettered options,
+  up to `prefix_len` tokens, entered as `raw_token_prefix` through the VQ-VAE encoder's token embedding,
+  with `prefix_pad_token_id` for padding and the classifier-free-guidance null branch (as XSum does).
+- **Target = the answer**: the chosen option letter for a single field, or the M field letters for a
+  multi-field form. The multiscale VQ-VAE tokenizes this short answer sequence; the Next-Concept
+  Transformer generates its code hierarchy coarse to fine, conditioned on the context. A whole
+  multi-field form is produced in a few parallel steps, which is the point.
+- **Calibrated readout**: the final-level decode gives text-vocab logits at each answer position;
+  restrict those to the option-letter tokens of that field and softmax, which is exactly s1's letter
+  readout, but read from the NCM decode. Calibrate per task on dev with the parent project's calibrators.
+
+The XSum config is the concrete template (`n_embd` 768, `prefix_len` 512, `query_level0`, block-diagonal
+attention, `tie_heads_to_codebook`, a 9-level [4096] codebook, GPT-2 `in_vocab` 50304), scaled to the
+much shorter decision answer (target length in the low tens, a handful of levels). Where the teacher's
+soft targets shape training: the final decode is trained with the reused `decision_loss` (soft-target
+cross-entropy + Brier) against the teacher distribution, so the answer codes carry the calibrated answer,
+while the generator is trained to hit those codes from the context. Exact-gold multi-field forms (the
+showcase) need no teacher and are scored exactly, the way Sudoku boards are.
