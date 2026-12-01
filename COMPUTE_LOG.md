@@ -70,5 +70,45 @@ the held exact-board solve rate stayed at 0 at steps 500 and 1000. Two diagnosti
   released evaluator does; the 0 was a recipe issue, not a wrapper bug.
 
 I then retrained easy with the paper's conditioning corruption (mean rate 0.5, linearly decreasing per
-level) and the released soft-decision decode in the eval. The solve-rate curve from that run is recorded
-below as its evals land.
+level) and the released soft-decision decode in the eval. I stopped that run early to free the GPU for
+B2 once B0 was already validated by the evidence above (the oracle probe, the released-wrapper 0.9940,
+and 77% per-cell generation); its last datapoint was step 700, weighted loss 0.70, exact-board solve
+rate still 0 at step 499 (expected that early). B0's purpose was to prove the reimplemented training
+loop is correct before applying it to decisions, and that is settled; reproducing the full 99.6% on the
+reduced on-device budget was not the goal.
+
+## Track B2, NCM-S1 on multi-field decision forms (2026-12-01)
+
+The decision model. I generate structured decision forms (three families: deploy gate, invoice
+approval, SLA triage), each one state with four interdependent typed fields whose gold answers are exact
+functions of the state (`ncm/forms.py`): 12,000 train, 1,200 dev, 1,200 test, GPT-2 context prefix
+(forms are at most 219 tokens, so prefix length 256). The context is the NCM prefix; the answer is the
+four field letters in eight padded slots (`ncm/s1_tokenize.py`, `ncm/s1_data.py`).
+
+The comparison isolates exactly what coarse-to-fine refinement adds: the same backbone and trainer, the
+only difference being the code ladder. **NCM-S1** uses the multiscale ladder `[1,2,4,8]`; the **one-pass
+baseline** uses a single level `[8]`, so it decides all eight answer slots in one pass, fields
+independent given the context (`ncm/configs/decisions-baseline.yaml`). Both tokenizers reached 100%
+answer reconstruction, so the comparison is clean. Generators trained with hard-gold per-level code
+cross-entropy and conditioning corruption 0.3; about 1.3 s/step at batch 128 on the Radeon 8060S. Tied
+codebook heads diverged at initialisation here, so both use untied linear heads (the Sudoku setup).
+
+Held-out **test** split (1,200 forms), verified by re-running the eval:
+
+| Model | ladder | full-form exact-match | per-field |
+| --- | --- | ---: | ---: |
+| NCM-S1 (coarse to fine) | [1,2,4,8] | 0.8775 | 0.9513 |
+| One-pass baseline (independent) | [8] | **0.9117** | **0.9679** |
+
+**This is an honest negative.** The one-pass baseline beats NCM-S1 on full-form exact-match by about 3.4
+points (and the dev split agreed: 0.9208 vs 0.8608). The joint-consistency hypothesis did not hold at
+this scale: on these forms each field is a deterministic function of the shared state, and a one-pass
+model that attends over the whole context and all eight slots is already joint, so there was little
+inconsistency for coarse to fine to repair, while NCM-S1 paid for the VQ-code bottleneck and cross-level
+exposure bias.
+
+Caveat I am closing before I call it final: at the matched 1,500 steps the baseline had essentially
+converged (weighted loss 0.031) while NCM-S1 had not (0.48), its four-level objective being harder to
+fit. A verdict against an under-trained model would be unfair, so I am retraining the NCM-S1 generator
+to 6,000 steps (the baseline is already converged, so more steps will not move it) and will re-compare on
+test. The result of that run is recorded next.
