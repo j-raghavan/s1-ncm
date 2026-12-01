@@ -10,8 +10,8 @@ model:
   bias: true
   dropout: 0.1
   n_embd: 512
-  context_length: 520
-  prefix_len: 512
+  context_length: 264
+  prefix_len: 256
   raw_token_prefix: true
   prefix_pad_token_id: 50257
   vocab_size:
@@ -23,8 +23,7 @@ model:
   rope_base: 100000
   use_qk_norm: true
   query_level0: true
-  tie_heads_to_codebook: true
-  tie_heads_learn_scale: true
+  tie_heads_to_codebook: false
 tokenizer:
   pre_tokenizer:
     name: hf
