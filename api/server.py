@@ -3,11 +3,10 @@
 This serves my from-scratch NCM-S1 decision model through the same typed-decision endpoint the parent s1
 project uses, so a caller cannot tell from the contract which model answers. A request carries a `state`
 and one or more typed `questions` (`choice`, `noul`, `score`); each question is rendered into an NCM
-prefix, the model generates the one-slot answer coarse to fine, and the final-level decode is read over
-that question's option letters to a calibrated distribution, exactly the letter readout the parent uses,
-but from the NCM decode. For a single question the hierarchy collapses to one pass, which is the honest
-single-field case: the API is a conditional classifier here, and that is all a per-question decision
-needs.
+prefix, the generator runs its single level, and the final-level code logits gathered at the question's
+option-letter codes give a calibrated distribution over the options, the same readout the trainer and the
+eval use. For a single question the hierarchy collapses to one pass, which is the honest single-field
+case: the API is a conditional classifier here, and that is all a per-question decision needs.
 
 The request and answer shapes, the per-type calibration (temperature for choice and score, Platt for
 noul) and the `answer()` formatting follow the parent project's `api/server.py`; I reuse that contract so
@@ -36,7 +35,7 @@ from fastapi import FastAPI, HTTPException, Response
 from pydantic import BaseModel, Field
 
 ROOT = Path(__file__).resolve().parents[1]
-CKPT_DIR = Path(os.environ.get("S1_NCM_CKPT", ROOT / "outputs" / "s1-ncm-single"))
+CKPT_DIR = Path(os.environ.get("S1_NCM_CKPT", ROOT / "outputs" / "s1-single"))
 CONFIG = Path(os.environ.get("S1_NCM_CONFIG", ROOT / "ncm" / "configs" / "decisions-single.yaml"))
 CALIBRATION = Path(os.environ.get("S1_NCM_CALIBRATION", ROOT / "api" / "calibration_ncm.json"))
 DEVICE = os.environ.get("S1_NCM_DEVICE", "cuda")
@@ -124,11 +123,13 @@ def normalise(q: Question) -> tuple[dict, list[str]]:
 
 @functools.lru_cache(maxsize=1)
 def _model():
-    """Load the NCM-S1 tokenizer and generator once. Heavy, so it is cached and loaded lazily."""
+    """Load the NCM-S1 tokenizer and generator once, with the letter-to-code map the readout needs. Heavy,
+    so it is cached and loaded lazily."""
     import torch
     from omegaconf import OmegaConf
 
     import ncm.ncm_build as ncm_build
+    from ncm.single_common import build_code_map
 
     if not (CKPT_DIR / "generator.pt").exists():
         raise RuntimeError(f"no generator.pt under S1_NCM_CKPT={CKPT_DIR}")
@@ -140,28 +141,30 @@ def _model():
     gen.load_state_dict(torch.load(CKPT_DIR / "generator.pt", map_location="cpu")["model"], strict=True)
     gen.eval()
     prefix_len = int(cfg.model.prefix_len)
-    return codec, gen, prefix_len
+    code_of = build_code_map(codec, DEVICE)      # letter A..Z -> its level-0 code under the frozen tokenizer
+    return codec, gen, prefix_len, code_of
 
 
 def decide(state: Any, question: dict, option_keys: list[str]) -> dict[str, float]:
-    """Render one question, generate its single-slot answer coarse to fine, and read the option letters to
-    a probability per option key."""
+    """Render one question and read a probability per option key, the same single-level readout train and
+    eval use: the generator final-level code logits gathered at each option letter's code. At one field the
+    coarse-to-fine hierarchy is degenerate, so this one pass is the whole decision."""
     import torch
 
     from ncm.decisions import _field_block, _render_field, _state_text
-    from ncm.s1_tokenize import encode_context, read_field
+    from ncm.s1_tokenize import PAD_ID, encode_context
+    from ncm.single_common import option_logits
 
-    codec, gen, prefix_len = _model()
+    codec, gen, prefix_len, code_of = _model()
     # _render_field needs a gold key; at serve time there is none, so pass the first key and ignore gold_letter.
     field = _render_field(question["instructions"], question, option_keys[0], None)
     context = f"State:\n{_state_text(state)}\n\n{_field_block(field)}\nAnswer:"
-    ids = torch.tensor([encode_context(context, prefix_len)], dtype=torch.long, device=DEVICE)
+    ctx = torch.tensor([encode_context(context, prefix_len)], dtype=torch.long, device=DEVICE)
+    opt_codes = torch.tensor([[code_of[lab] for lab in field.labels]], dtype=torch.long, device=DEVICE)
+    pad = ctx == PAD_ID
     with torch.no_grad(), torch.autocast(DEVICE, dtype=torch.bfloat16):
-        out = gen.generate(None, ids, temperature=1.0, top_k=1, top_p=1.0,
-                           use_kv_cache=True, cfg_scale=0.0, return_latent=True)
-        latent = out[1] if isinstance(out, (tuple, list)) else out
-        logits = codec.decoder(latent)          # [1, L, vocab]; L is 1 for a single field
-    dist = read_field(logits[0, 0], field.labels)   # over this question's option letters, in key order
+        ol = option_logits(gen, codec, ctx, prefix_len, opt_codes, pad)   # [1, M] over this question's options
+    dist = torch.softmax(ol[0].float(), dim=-1)                           # in option-key order
     return {key: float(p) for key, p in zip(option_keys, dist.tolist())}
 
 
