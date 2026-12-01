@@ -33,7 +33,24 @@ the README is within seed and numerics variance, and this is ROCm rather than th
 - Remaining deps (numpy, omegaconf, hydra-core, transformers, huggingface_hub, rouge_score, sacrebleu)
   from PyPI, leaving the ROCm torch untouched.
 
-## Track B, training NCM-S1 from scratch
+## Track B0, validating the reimplemented training loop on Sudoku (2026-11-30)
 
-Pending. Every tokenizer, generator and baseline training run, with its settings and wall-clock, goes
-here as it happens.
+The official repo ships no training code, so before trusting my loop on decisions I reimplemented it and
+checked it against the released Sudoku checkpoints.
+
+**Oracle probe (training contract).** Loading the released hard tokenizer and generator and feeding them
+the exact teacher-forcing layout my trainer uses, the frozen generator predicts its own codes at **94.6%
+top-1 (cross-entropy 0.136 against a random 2.773)**, and the tokenizer round-trips held-out boards at
+**100%** exact token accuracy. This confirms the input/target layout (full-idx target; input of
+`[l0 queries; idx_to_ncm_input(idx)]`; prefix from `encoder.wte(puzzle)`) is correct.
+
+**Tokenizer from scratch (easy).** `train_tokenizer.py`, batch 512, LR 5e-4 cosine to 5e-5, warmup 500,
+AdamW(0.9, 0.99), weight decay 0.01, grad clip 1.0, codebook EMA 0.99, nested dropout 0.5, seed 42, BF16,
+on 100k generated boards with a 2,000-board held-out split. Held-out reconstruction reached **100% token
+and 100% board accuracy by step 500** and held there (matching the paper's Table 1 Sudoku 100%). I stopped
+the run at that point rather than spend the full budget. About 0.5 s/step on the Radeon 8060S.
+
+**Generator from scratch (easy).** `train_generator.py` on the frozen tokenizer, batch 512, LR 3e-4 cosine
+to 3e-5, warmup 1000, equal-per-code weighting (gamma 0), no conditioning corruption for this first
+correctness run; solve rate measured by greedily generating the held-out boards and decoding. Running on
+the Radeon 8060S; results recorded here as the held solve-rate evals land.
