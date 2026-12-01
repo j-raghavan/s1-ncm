@@ -50,7 +50,25 @@ on 100k generated boards with a 2,000-board held-out split. Held-out reconstruct
 and 100% board accuracy by step 500** and held there (matching the paper's Table 1 Sudoku 100%). I stopped
 the run at that point rather than spend the full budget. About 0.5 s/step on the Radeon 8060S.
 
-**Generator from scratch (easy).** `train_generator.py` on the frozen tokenizer, batch 512, LR 3e-4 cosine
-to 3e-5, warmup 1000, equal-per-code weighting (gamma 0), no conditioning corruption for this first
-correctness run; solve rate measured by greedily generating the held-out boards and decoding. Running on
-the Radeon 8060S; results recorded here as the held solve-rate evals land.
+**Generator from scratch (easy).** `train_generator.py` on the frozen tokenizer, LR 3e-4 cosine to 3e-5,
+warmup 1000, equal-per-code weighting (gamma 0). I first profiled the per-step cost: the generator forward
+and backward dominate (about 5.9 s at batch 512, 2.9 s at batch 256 on the Radeon 8060S), while the frozen
+tokenizer codes are cheap (encode 540 ms, idx_to_ncm_input 446 ms per batch of 512). So I precompute the
+tokenizer codes once for the fixed board set rather than re-encoding every step, which leaves the per-step
+work as just the generator forward and backward: about 2.9 s per step at batch 256.
+
+With no conditioning corruption the training loss fell fast (weighted loss 2.86 to 0.25 by step 1200) but
+the held exact-board solve rate stayed at 0 at steps 500 and 1000. Two diagnostics settled why:
+
+- `diag_gen.py` on the step-1000 checkpoint: teacher-forced code accuracy 90%, but free-running generation
+  reaches 77% per-cell (75% on digit cells), far above the 11% chance. Generation works; the gap from
+  teacher forcing is error accumulation across the autoregressive levels, so a board almost never comes out
+  exactly right (0.75^81 is effectively zero). This is the exposure bias that conditioning corruption exists
+  to fix.
+- Wrapper check: running my own `solve_rate()` on the released easy checkpoint returns 0.9940, matching
+  Track A's evaluate.py (0.9960) within 0.2%. So the solve-rate wrapper drives generation the same way the
+  released evaluator does; the 0 was a recipe issue, not a wrapper bug.
+
+I then retrained easy with the paper's conditioning corruption (mean rate 0.5, linearly decreasing per
+level) and the released soft-decision decode in the eval. The solve-rate curve from that run is recorded
+below as its evals land.

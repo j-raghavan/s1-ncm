@@ -83,7 +83,8 @@ def solve_rate(gen, codec, puzzles, solutions, device, batch=200, top_k=1):
         so = solutions[i:i + batch].to(device)
         with torch.autocast("cuda", dtype=torch.bfloat16):
             _, latent = gen.generate(None, pz, temperature=1.0, top_k=top_k, top_p=1.0,
-                                     use_kv_cache=True, return_latent=True)
+                                     use_kv_cache=True, soft_decisions=True, soft_temperature=1.0,
+                                     return_latent=True)
             pred = codec.decoder(latent).argmax(-1)
         ok += (pred == so).all(dim=1).float().sum().item()
         n += pz.size(0)
