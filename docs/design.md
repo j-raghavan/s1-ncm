@@ -78,6 +78,27 @@ NCM-S1 is a scaled-down XSum-style conditional NCM:
   restrict those to the option-letter tokens of that field and softmax, which is exactly s1's letter
   readout, but read from the NCM decode. Calibrate per task on dev with the parent project's calibrators.
 
+### What NCM-S1 actually buys (a correction I owe myself)
+
+I initially framed the advantage as inference efficiency: answer a form in a few parallel steps. That is
+wrong for decisions, and I am recording the correction rather than quietly dropping it. A one-pass
+classifier answers a whole multi-field form in a single forward pass by reading one logit position per
+field, so NCM's K levels are *more* forward passes, not fewer. Efficiency is at best situational (NCM's
+K levels beat prompting each field as its own query when a form has more fields than levels, and lose to
+a single multi-readout pass).
+
+NCM-S1's real, defensible edge is **joint self-consistency on interdependent fields**, the Sudoku
+property applied to decisions. A one-pass classifier predicts every field independently given the
+context, so it can emit incoherent combinations (gate = ship but blocker = security). NCM generates the
+answer coarse to fine, so later fields condition on the committed coarse decision and the form comes out
+mutually consistent. I measure this with **full-form exact-match** (every field right at once), the
+decision analogue of Sudoku's solved-board metric, against a matched one-pass classifier that predicts
+the fields independently. Per-field accuracy and calibration are reported alongside, and I expect the
+gap to show up in joint exact-match even where per-field accuracy is close. On single-question JevBench
+the hierarchy collapses and NCM-S1 is just a conditional classifier; that slice is the family tie-in and
+the honest place to show NCM-S1 does not beat a plain one-pass model when there is nothing to make
+consistent.
+
 The XSum config is the concrete template (`n_embd` 768, `prefix_len` 512, `query_level0`, block-diagonal
 attention, `tie_heads_to_codebook`, a 9-level [4096] codebook, GPT-2 `in_vocab` 50304), scaled to the
 much shorter decision answer (target length in the low tens, a handful of levels). Where the teacher's

@@ -11,10 +11,13 @@ This repo asks a different question: what if the decision model were built the w
 builds a text generator? NCM encodes a sequence into a hierarchy of discrete codes, coarse to fine,
 and generates it one level at a time, predicting every code in a level in parallel. A real-world
 decision is rarely a single label: it is a form with several typed fields (which team, how urgent,
-what sentiment, does this need escalation). NCM's shape fits that exactly. Answer the whole form coarse
-to fine in a few parallel steps: the coarse levels fix the gist of the decision, the finer levels
-resolve each field, and the last level's logits give the calibrated probabilities. That is what I am
-building here, and I am training it from scratch on my own AMD hardware.
+what sentiment, does this need escalation). NCM's shape fits that exactly. It generates the whole form
+coarse to fine: the coarse levels fix the gist of the decision, the finer levels resolve each field
+conditioned on that gist, and the last level's logits give the calibrated probabilities. The point is
+not speed. A plain classifier answers a form in one pass but decides each field independently, so it can
+contradict itself (gate: ship, yet blocker: security); generating coarse to fine lets later fields agree
+with the committed ones, so the whole form comes out consistent. That is what I am building here, and I
+am training it from scratch on my own AMD hardware.
 
 ## Where this stands
 
@@ -59,11 +62,13 @@ calibrated probability distributions over the answer options, is already done an
 labels and they do not care what the student is. So NCM-S1 keeps the teacher's targets and the same
 JevBench and custom test sets, and changes the model: the decision context becomes an NCM prefix, the
 answer becomes the code hierarchy NCM generates coarse to fine, and the calibrated probabilities come
-from the final level's logits through the s1 per-task calibrators. Because a level's codes are
-predicted in parallel, a multi-field decision form is answered in a few steps rather than field by
-field. I am honest that for a single-field question the hierarchy mostly collapses to the baseline's
-one pass, so the parallel advantage is a claim about structured, multi-field decisions, and I measure
-it there.
+from the final level's logits through the s1 per-task calibrators. Because the form is generated coarse
+to fine, each field is decided in the context of the committed coarser ones, so a multi-field decision
+comes out mutually consistent rather than a set of independent guesses. I measure that as full-form
+exact-match (every field right at once) against a one-pass classifier that decides the fields
+independently. I am honest that for a single-field question there is nothing to make consistent and the
+hierarchy collapses, so NCM-S1 is just a conditional classifier there; that slice is the family tie-in,
+not where I expect it to win.
 
 ## What's here
 
