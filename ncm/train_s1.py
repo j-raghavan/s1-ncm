@@ -138,10 +138,15 @@ def train_generator(a, cfg, dev):
         pad_mask = (ctx == PAD_ID)
         with torch.no_grad():
             idx_in = corrupt_codes(idx, levels, vocab, a.corrupt, rng)
-            ncm_in = codec.vq.idx_to_ncm_input(idx_in)
-            q0 = gen.build_l0_query_input(ctx.size(0), ncm_in.dtype)
-            x_target = torch.cat([q0, ncm_in], dim=1)
             z_prefix = codec.encoder.wte(ctx)[:, :P, :]
+            q0 = gen.build_l0_query_input(ctx.size(0), z_prefix.dtype)
+            if len(levels) > 1:
+                # Multi-level: level-0 queries followed by the cumulative-reconstruction inputs of levels 1..K-1.
+                ncm_in = codec.vq.idx_to_ncm_input(idx_in)
+                x_target = torch.cat([q0, ncm_in], dim=1)
+            else:
+                # Single-level baseline: all slots predicted from the level-0 queries in one pass, no refinement.
+                x_target = q0
             x = torch.cat([z_prefix, x_target], dim=1)
         with torch.autocast("cuda", dtype=torch.bfloat16):
             logits = gen(x, prefix_pad_mask=pad_mask)
