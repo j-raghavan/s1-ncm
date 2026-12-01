@@ -47,10 +47,10 @@ tokenizer:
     - 512
     vector_quantizer_config:
       clss: multiscale_residual_vector_quantizer
-      decay: 0.99
+      decay: 0.50
       epsilon: 1.0e-05
-      commitment_cost: 0.25
-      learned_l1_sampling: true
+      commitment_cost: 1.0
+      learned_l1_sampling: false
       learned_all_sampling: false
       quant_resi:
         enabled: true
@@ -61,11 +61,11 @@ tokenizer:
         use_manual_levels: true
         manual_levels:
         - 1
-      learned_l1_cascade: true
+      learned_l1_cascade: false
       learned_l1_cascade_base: 4
       aux:
         fine_drop:
-          prob: 0.5
+          prob: 0.0
           min_keep: 1
     checkpoint_path: tokenizer.pt
 answer:

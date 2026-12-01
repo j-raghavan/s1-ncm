@@ -21,6 +21,7 @@ from ncm.s1_tokenize import PAD_ID
 from ncm.single_common import build_code_map, option_logits, pack_options
 
 NEG = torch.finfo(torch.float32).min
+TASK_ORDER = ["choice", "noul", "score"]
 
 
 @torch.no_grad()
@@ -41,24 +42,27 @@ def probs_from(ol, msk, T):
     return torch.softmax(z, -1)
 
 
-def metrics(ol, msk, gold, T):
-    """ol,msk [N,M]; gold [N]. Returns acc, ece(10-bin), brier, nll over these rows."""
-    p = probs_from(ol, msk, T)
-    conf, pred = p.max(-1)
-    correct = (pred == gold).float()
-    acc = correct.mean().item()
-    onehot = torch.zeros_like(p).scatter_(1, gold[:, None], 1.0)
-    brier = (((p - onehot) ** 2) * msk).sum(-1).mean().item()
-    nll = -(p.gather(1, gold[:, None]).clamp_min(1e-12).log()).mean().item()
-    ece = 0.0
-    N = ol.size(0)
+def ece_10bin(conf, correct, n):
     edges = torch.linspace(0, 1, 11)
+    ece = 0.0
     for b in range(10):
         lo, hi = edges[b], edges[b + 1]
         m = (conf > lo) & (conf <= hi) if b > 0 else (conf >= lo) & (conf <= hi)
         if m.any():
-            ece += (m.float().sum() / N).item() * abs(correct[m].mean().item() - conf[m].mean().item())
-    return {"acc": acc, "ece": ece, "brier": brier, "nll": nll, "n": N}
+            ece += (m.float().sum() / n).item() * abs(correct[m].mean().item() - conf[m].mean().item())
+    return ece
+
+
+def metrics(ol, msk, gold, T):
+    """ol, msk [N,M]; gold [N]. Returns acc, ece (10-bin), brier, nll over these rows."""
+    p = probs_from(ol, msk, T)
+    conf, pred = p.max(-1)
+    correct = (pred == gold).float()
+    onehot = torch.zeros_like(p).scatter_(1, gold[:, None], 1.0)
+    brier = (((p - onehot) ** 2) * msk).sum(-1).mean().item()
+    nll = -(p.gather(1, gold[:, None]).clamp_min(1e-12).log()).mean().item()
+    return {"acc": correct.mean().item(), "ece": ece_10bin(conf, correct, ol.size(0)),
+            "brier": brier, "nll": nll, "n": ol.size(0)}
 
 
 def fit_temperature(ol, msk, gold):
@@ -86,15 +90,15 @@ def by_type(meta):
 def report(tag, ol, msk, gold, meta, Tmap):
     groups = by_type(meta)
     print(f"--- {tag} ---", flush=True)
-    print(f"{slice:<10}{n:>6}{acc:>9}{ece:>9}{brier:>9}{T:>7}", flush=True)
-    for typ in ["choice", "noul", "score"]:
+    print(f"{'slice':<10}{'n':>6}{'acc':>9}{'ece':>9}{'brier':>9}{'T':>7}", flush=True)
+    for typ in TASK_ORDER:
         if typ not in groups:
             continue
         sel = groups[typ]
         T = Tmap.get(typ, 1.0)
         r = metrics(ol[sel], msk[sel], gold[sel], T)
-        print(f"{typ:<10}{r[n]:>6}{r[acc]:>9.4f}{r[ece]:>9.4f}{r[brier]:>9.4f}{T:>7.2f}", flush=True)
-    # overall uses the per-type T already baked into a recomputation per row
+        print(f"{typ:<10}{r['n']:>6}{r['acc']:>9.4f}{r['ece']:>9.4f}{r['brier']:>9.4f}{T:>7.2f}", flush=True)
+    # overall with the per-type T baked in per row
     p = torch.zeros(ol.size(0), ol.size(1))
     for typ, sel in groups.items():
         p[sel] = probs_from(ol[sel], msk[sel], Tmap.get(typ, 1.0))
@@ -102,15 +106,8 @@ def report(tag, ol, msk, gold, meta, Tmap):
     correct = (pred == gold).float()
     onehot = torch.zeros_like(p).scatter_(1, gold[:, None], 1.0)
     brier = (((p - onehot) ** 2) * msk).sum(-1).mean().item()
-    N = ol.size(0)
-    edges = torch.linspace(0, 1, 11)
-    ece = 0.0
-    for b in range(10):
-        lo, hi = edges[b], edges[b + 1]
-        m = (conf > lo) & (conf <= hi) if b > 0 else (conf >= lo) & (conf <= hi)
-        if m.any():
-            ece += (m.float().sum() / N).item() * abs(correct[m].mean().item() - conf[m].mean().item())
-    print(f"{overall:<10}{N:>6}{correct.mean().item():>9.4f}{ece:>9.4f}{brier:>9.4f}", flush=True)
+    ece = ece_10bin(conf, correct, ol.size(0))
+    print(f"{'overall':<10}{ol.size(0):>6}{correct.mean().item():>9.4f}{ece:>9.4f}{brier:>9.4f}", flush=True)
 
 
 def main():
@@ -134,11 +131,16 @@ def main():
     out = {}
     for name in ["dev", "test"]:
         ctx, meta = load_split(a.data, name)
-        opt, _, msk, gold, _ = pack_options(meta, code_of, dev)
+        opt, _, msk, gold, _, keep = pack_options(meta, code_of, dev)
+        kept = keep.nonzero(as_tuple=True)[0]
+        if int((~keep).sum()):
+            print(f"[single-eval] {name}: dropped {int((~keep).sum())} colliding rows", flush=True)
+        ctx = ctx[kept.cpu()]
+        opt = opt[kept]
+        meta = [meta[i] for i in kept.tolist()]
         ol = collect_logits(gen, codec, ctx, P, opt, dev)
-        out[name] = (ol, msk.cpu(), gold.cpu(), meta)
+        out[name] = (ol, msk[kept].cpu(), gold[kept].cpu(), meta)
 
-    # fit per-type temperature on dev
     dev_ol, dev_msk, dev_gold, dev_meta = out["dev"]
     groups = by_type(dev_meta)
     Tmap = {typ: fit_temperature(dev_ol[sel], dev_msk[sel], dev_gold[sel]) for typ, sel in groups.items()}
@@ -148,7 +150,7 @@ def main():
         ol, msk, gold, meta = out[name]
         report(f"{name} RAW (T=1)", ol, msk, gold, meta, ones)
         report(f"{name} CALIBRATED (per-type T from dev)", ol, msk, gold, meta, Tmap)
-    print(f"[single-eval] per-type T = {json.dumps({k: round(v,3) for k,v in Tmap.items()})}", flush=True)
+    print(f"[single-eval] per-type T = {json.dumps({k: round(v, 3) for k, v in Tmap.items()})}", flush=True)
 
 
 if __name__ == "__main__":

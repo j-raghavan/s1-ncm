@@ -56,7 +56,10 @@ def main():
     code_of = build_code_map(codec, dev)
     ctx_tr, _ = load_split(a.data, "train", dev)
     meta_tr = json.load(open(os.path.join(a.data, "train.meta.json")))
-    opt, tgt, msk, gold, is_score = pack_options(meta_tr, code_of, dev)
+    opt, tgt, msk, gold, is_score, keep = pack_options(meta_tr, code_of, dev)
+    kept = keep.nonzero(as_tuple=True)[0]
+    ctx_tr = ctx_tr[kept]; opt = opt[kept]; tgt = tgt[kept]; msk = msk[kept]; is_score = is_score[kept]
+    print(f"[single-gen] dropped {int((~keep).sum())} train rows with colliding option codes", flush=True)
     print(f"[single-gen] train={tuple(ctx_tr.shape)} options<=({opt.size(1)}) "
           f"score_rows={int(is_score.sum())} levels={list(codec.vq.levels)}", flush=True)
 
@@ -77,7 +80,7 @@ def main():
         torch.nn.utils.clip_grad_norm_(params, a.clip)
         optim.step()
         if step % 100 == 0 or step == a.steps - 1:
-            print(f"[single-gen] step {step:5d} lr {optim.param_groups[0][lr]:.2e} loss {float(loss):.4f} "
+            print(f"[single-gen] step {step:5d} lr {optim.param_groups[0]["lr"]:.2e} loss {float(loss):.4f} "
                   f"({(time.time()-t0)/max(1,step+1)*1000:.0f} ms/step)", flush=True)
         if (step + 1) % a.eval_every == 0 or step == a.steps - 1:
             torch.save({"model": gen.state_dict(), "step": step}, os.path.join(a.out, "generator.pt"))
