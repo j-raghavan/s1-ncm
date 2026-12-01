@@ -141,3 +141,43 @@ its advantage in getting the *whole* form right at once rather than in isolated 
 the Sudoku property (joint self-consistency) carried over to decisions. The matched-step negative above
 was an undertraining artifact, not a property of the architecture, and I am leaving both numbers on the
 record so the correction is visible.
+
+## Track B, the single-field tie-in: NCM-S1 on the published s1 questions (2026-12-01)
+
+The forms above are synthetic: their answers are exact functions of a structured state, which a model can
+learn from scratch. The family tie-in asks the opposite question on the real published decision rows
+(`j-raghavan/s1-decision-data`): one question, one field, so the coarse-to-fine hierarchy collapses and
+NCM-S1 is a one-pass conditional classifier. I trained it on 32,490 published rows balanced across the
+three task types (choice, noul, score), reading the decision from the generator single-level code logits
+restricted to the option-letter codes and training that readout against the teacher soft target with the
+proper-scoring decision loss carried from the parent (soft cross-entropy + Brier, plus a ranked
+probability score for ordinal score questions). Tokenizer trained to a clean letter-to-code map on the
+full alphabet; generator 3,000 steps at batch 256, about 2.55 s/step on the Radeon 8060S (about 127
+minutes). Scored on the shipped custom dev (select and calibrate) and custom test (once).
+
+Held-out **custom test** (1,200 questions), accuracy / 10-bin ECE / Brier, raw and after per-task
+temperature calibration fitted on dev:
+
+| Slice | n | acc | ECE raw | ECE cal | Brier raw | Brier cal | chance acc |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| choice | 480 | 0.2375 | 0.538 | 0.069 | 1.229 | 0.821 | ~0.20 |
+| noul | 480 | 0.4812 | 0.431 | 0.155 | 0.897 | 0.561 | 0.50 |
+| score | 240 | 0.3000 | 0.524 | 0.106 | 1.157 | 0.753 | ~0.25 |
+| overall | 1,200 | 0.3475 | 0.485 | 0.105 | 1.082 | 0.703 | - |
+
+**This is an honest negative, and a sharp one.** On the same readout, training accuracy is 0.9734 while
+test accuracy is 0.3475, essentially chance on every slice. The model is not broken (its predictions are
+varied, not collapsed to one option, and it fits the training set): it memorises the training answers and
+does not generalise. The reason is plain once you look at what these questions are: AQuA math word
+problems, MMLU, medical QA, toxicity scoring. Answering them needs pretrained world knowledge, and a 25M
+model trained from scratch has none. Calibration helps the probabilities (overall ECE 0.485 to 0.105) but
+cannot make a knowledge-free model correct, so accuracy is unchanged and the calibrated model is simply
+less confident about being wrong. This misses the plan bar (beat the abandoned encoder line at JevBench
+0.492), and I report it rather than tune around a ceiling I cannot move without pretraining.
+
+It also localises the B2 result precisely. Coarse-to-fine refinement buys joint self-consistency on
+structured forms whose fields are learnable functions of the state (the B2 positive); it is orthogonal to,
+and no substitute for, the pretrained knowledge that real single-field decisions require. The s1 family
+gets its single-question quality from a large pretrained teacher. NCM-S1 from scratch does not have that,
+so the honest home for NCM-S1 is the multi-field structured decision, not the knowledge-heavy single
+question.
