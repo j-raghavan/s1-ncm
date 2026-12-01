@@ -1,0 +1,84 @@
+# NCM-S1 config: a conditional Next-Concept model for decisions, on the XSum template, scaled to a short
+# structured answer. The context (state + each field's instructions and lettered options) is the prefix;
+# the answer is one option letter per field, padded to L=8 slots. Shared GPT-2 vocab for context and
+# answer (the validated raw_token_prefix path). Training hyperparameters live in the trainer, not here.
+task: decisions
+model:
+  n_layer: 8
+  n_head: 8
+  bias: true
+  dropout: 0.1
+  n_embd: 512
+  context_length: 520        # prefix_len (512) + target L (8)
+  prefix_len: 512
+  raw_token_prefix: true
+  prefix_pad_token_id: 50257
+  vocab_size:                # one codebook per level; K = 4 levels over the 8-slot answer
+  - 512
+  - 512
+  - 512
+  - 512
+  attn_pattern: block_diagonal
+  use_positional_encoding: true
+  use_level_encoding: true
+  use_rope: true
+  rope_base: 100000
+  use_qk_norm: true
+  query_level0: true
+  tie_heads_to_codebook: true
+  tie_heads_learn_scale: true
+tokenizer:
+  pre_tokenizer:
+    name: hf
+    tokenizer: hf
+    model_id: gpt2
+    special_tokens:
+      eos_token: <|endoftext|>
+      pad_token: <|pad|>
+  vqvae:
+    n_layers: 4
+    embed_dim: 256
+    in_vocab_size: 50304
+    context_length: 8          # the answer: up to 8 field slots, padded
+    compression_factor: 1
+    dropout: 0.1
+    dec_layers: 1
+    pre_quant_groupnorm: 8
+    pre_quant_norm_type: group
+    pre_quant_dropout: 0.0
+    use_qk_norm: true
+    vqvae_vocab_size:
+    - 512
+    - 512
+    - 512
+    - 512
+    vector_quantizer_config:
+      clss: multiscale_residual_vector_quantizer
+      decay: 0.99
+      epsilon: 1.0e-05
+      commitment_cost: 0.25
+      learned_l1_sampling: true
+      learned_all_sampling: false
+      quant_resi:
+        enabled: true
+        ratio: 0.5
+        share_mode: 0
+        learnable_ratio: false
+      levels:
+        use_manual_levels: true
+        manual_levels:
+        - 1
+        - 2
+        - 4
+        - 8
+      learned_l1_cascade: true
+      learned_l1_cascade_base: 4
+      aux:
+        fine_drop:
+          prob: 0.5
+          min_keep: 1
+    checkpoint_path: tokenizer.pt
+answer:
+  max_fields: 8              # L; forms use up to 4 today, headroom for larger forms
+  letters: ABCDEFGHIJKLMNOPQRSTUVWXYZ
+  pad_token_id: 50257        # GPT-2 <|pad|> added at id 50257
