@@ -1,0 +1,74 @@
+# Single-field NCM-S1: the family tie-in. A published s1 question has one field, so the answer is one
+# option letter (L=1). At one level the coarse-to-fine hierarchy collapses: this is a one-pass conditional
+# classifier, architecturally the same as the s1 letter-logit model, which is exactly the honest point.
+# Trained with the soft teacher target through decision_loss (ncm/decision_loss.py).
+task: decisions_single
+model:
+  n_layer: 8
+  n_head: 8
+  bias: true
+  dropout: 0.1
+  n_embd: 512
+  context_length: 257        # prefix_len (256) + target L (1)
+  prefix_len: 256
+  raw_token_prefix: true
+  prefix_pad_token_id: 50257
+  vocab_size:                # one codebook, one level: the hierarchy is degenerate at L=1
+  - 512
+  attn_pattern: block_diagonal
+  use_positional_encoding: true
+  use_level_encoding: true
+  use_rope: true
+  rope_base: 100000
+  use_qk_norm: true
+  query_level0: true
+  tie_heads_to_codebook: false
+tokenizer:
+  pre_tokenizer:
+    name: hf
+    tokenizer: hf
+    model_id: gpt2
+    special_tokens:
+      eos_token: <|endoftext|>
+      pad_token: <|pad|>
+  vqvae:
+    n_layers: 4
+    embed_dim: 256
+    in_vocab_size: 50304
+    context_length: 1          # the answer: one field slot
+    compression_factor: 1
+    dropout: 0.1
+    dec_layers: 1
+    pre_quant_groupnorm: 8
+    pre_quant_norm_type: group
+    pre_quant_dropout: 0.0
+    use_qk_norm: true
+    vqvae_vocab_size:
+    - 512
+    vector_quantizer_config:
+      clss: multiscale_residual_vector_quantizer
+      decay: 0.99
+      epsilon: 1.0e-05
+      commitment_cost: 0.25
+      learned_l1_sampling: true
+      learned_all_sampling: false
+      quant_resi:
+        enabled: true
+        ratio: 0.5
+        share_mode: 0
+        learnable_ratio: false
+      levels:
+        use_manual_levels: true
+        manual_levels:
+        - 1
+      learned_l1_cascade: true
+      learned_l1_cascade_base: 4
+      aux:
+        fine_drop:
+          prob: 0.5
+          min_keep: 1
+    checkpoint_path: tokenizer.pt
+answer:
+  max_fields: 1
+  letters: ABCDEFGHIJKLMNOPQRSTUVWXYZ
+  pad_token_id: 50257
