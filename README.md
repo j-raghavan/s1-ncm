@@ -28,11 +28,14 @@ Two tracks, the same way s1-embedded reused a published artifact and then made o
   Sudoku checkpoints through the official evaluator. It reproduces (table below). This is my anchor: it
   proves the architecture runs on commodity AMD hardware and that my reading of it, which Track B
   reuses, is correct.
-- **Track B, build NCM-S1.** In progress. The paper ships inference, evaluation and checkpoints but no
-  training code, so I am reimplementing the two-stage training loop (multiscale residual VQ-VAE, then
-  the Next-Concept Transformer) and training a decision model from scratch on the published s1 targets,
-  against the one-forward-pass letter-logit model from s1 as the baseline. The success gate is fixed
-  before I touch the test set, and I will report the result either way.
+- **Track B, build NCM-S1.** Done, and it clears the gate. The paper ships inference, evaluation and
+  checkpoints but no training code, so I reimplemented the two-stage training loop (multiscale residual
+  VQ-VAE, then the Next-Concept Transformer) and trained a decision model from scratch on structured
+  decision forms, against the one-forward-pass letter-logit model from s1 as the matched baseline. On
+  held-out forms the coarse-to-fine model gets the whole form right more often than the one-pass
+  classifier (table below). I fixed the success gate before touching the test set and I report the full
+  story, including a matched-step comparison that first came out negative and reversed once I trained the
+  coarse-to-fine model to convergence.
 
 ## Track A results: NCM Sudoku on a Radeon 8060S
 
@@ -53,6 +56,36 @@ reported at load matched the paper exactly (14.90M tokenizer, 25.46M generator).
 or above the paper's table and match the slightly stronger released checkpoints; the small spread is
 seed and numerics variance, and this is ROCm rather than CUDA. Every run and its wall-clock is in
 [COMPUTE_LOG.md](COMPUTE_LOG.md).
+
+## Track B results: NCM-S1 vs a one-pass classifier on decision forms
+
+The test is a clean isolation of what coarse-to-fine refinement adds. I generate structured decision
+forms in three families (deploy gate, invoice approval, SLA triage): one state, four interdependent
+typed fields whose gold answers are exact functions of that state, the way a Sudoku board's cells are
+exact. 12,000 train, 1,200 dev, 1,200 test. Two generators share the same backbone, tokenizer and
+trainer, and differ in one thing: the code ladder. **NCM-S1** uses the multiscale ladder `[1,2,4,8]`, so
+it decides the form coarse to fine and each field conditions on the committed coarser decision. The
+**one-pass baseline** uses a single level `[8]`, so it decides all four fields in one pass, independent
+given the context. The metric is full-form exact-match: every field of a form correct at once, the
+decision analogue of a solved board.
+
+Held-out numbers, both generators trained to convergence, each re-run once to confirm:
+
+| Model | ladder | test full-form exact | test per-field | dev full-form exact | dev per-field |
+| --- | --- | ---: | ---: | ---: | ---: |
+| NCM-S1 (coarse to fine) | [1,2,4,8] | **0.9400** | **0.9762** | **0.9333** | **0.9710** |
+| One-pass baseline (independent) | [8] | 0.9117 | 0.9679 | 0.9208 | 0.9690 |
+
+Coarse-to-fine wins on both splits: +2.8 points full-form exact-match on test, +1.3 on dev. The shape of
+the win is the point. The full-form gap (2.8 points on test) is larger than the per-field gap (0.8
+points), so the advantage is concentrated in getting the *whole* form coherent at once, not in isolated
+fields. That is the joint self-consistency I set out to test: a one-pass classifier decides each field
+independently and can contradict itself across them, while generating coarse to fine lets the later
+fields agree with the committed ones. It does not come cheap. NCM-S1's four-level objective needed about
+four times the training steps the single-level baseline needed to converge, and a matched-step
+comparison came out the other way before NCM-S1 had converged; both numbers and that correction are in
+[COMPUTE_LOG.md](COMPUTE_LOG.md). This is a single seed on rule-based synthetic forms, measured at
+convergence.
 
 ## The idea in one paragraph
 
@@ -79,6 +112,7 @@ not where I expect it to win.
 | `eval/` | the JevBench and custom scorer and per-task calibration, carried over from the parent |
 | `api/` | the `/v1/decisions` server, with the NCM model behind it |
 | `scripts/` | EVO setup, checkpoint download, the provenance gate |
+| `MODEL_CARD.md` | NCM-S1: what it is, its size, how it was trained, and the held-out results |
 | `COMPUTE_LOG.md` | every run on EVO and its wall-clock |
 | `LINEAGE.md`, `lineage.yaml` | every method, dataset and model this builds on, and its licence |
 

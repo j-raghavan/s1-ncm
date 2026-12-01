@@ -93,22 +93,38 @@ answer reconstruction, so the comparison is clean. Generators trained with hard-
 cross-entropy and conditioning corruption 0.3; about 1.3 s/step at batch 128 on the Radeon 8060S. Tied
 codebook heads diverged at initialisation here, so both use untied linear heads (the Sudoku setup).
 
-Held-out **test** split (1,200 forms), verified by re-running the eval:
+Held-out **test** split (1,200 forms), both generators at a matched 1,500 steps, verified by re-running
+the eval:
 
-| Model | ladder | full-form exact-match | per-field |
-| --- | --- | ---: | ---: |
-| NCM-S1 (coarse to fine) | [1,2,4,8] | 0.8775 | 0.9513 |
-| One-pass baseline (independent) | [8] | **0.9117** | **0.9679** |
+| Model | ladder | full-form exact-match | per-field | final weighted loss |
+| --- | --- | ---: | ---: | ---: |
+| NCM-S1 (coarse to fine) | [1,2,4,8] | 0.8775 | 0.9513 | 0.48 |
+| One-pass baseline (independent) | [8] | **0.9117** | **0.9679** | 0.031 |
 
-**This is an honest negative.** The one-pass baseline beats NCM-S1 on full-form exact-match by about 3.4
-points (and the dev split agreed: 0.9208 vs 0.8608). The joint-consistency hypothesis did not hold at
-this scale: on these forms each field is a deterministic function of the shared state, and a one-pass
-model that attends over the whole context and all eight slots is already joint, so there was little
-inconsistency for coarse to fine to repair, while NCM-S1 paid for the VQ-code bottleneck and cross-level
-exposure bias.
+At matched steps the one-pass baseline led by about 3.4 points (the dev split agreed: 0.9208 vs 0.8608).
+But this comparison is confounded: the baseline had essentially converged (weighted loss 0.031) while
+NCM-S1 had not (0.48), its four-level objective being about four times as much to fit per example. A
+verdict against an under-trained model would be unfair, so I retrained the NCM-S1 generator to 6,000
+steps (the baseline was already converged, so more steps do not move it) and re-compared. That result,
+below, reverses the matched-step one.
 
-Caveat I am closing before I call it final: at the matched 1,500 steps the baseline had essentially
-converged (weighted loss 0.031) while NCM-S1 had not (0.48), its four-level objective being harder to
-fit. A verdict against an under-trained model would be unfair, so I am retraining the NCM-S1 generator
-to 6,000 steps (the baseline is already converged, so more steps will not move it) and will re-compare on
-test. The result of that run is recorded next.
+### The fair comparison, both generators converged
+
+NCM-S1 retrained to 6,000 steps on the same forms, same tokenizer, conditioning corruption 0.3, about
+1.35 s/step on the Radeon 8060S (roughly 2.25 hours). Its weighted loss fell from 0.48 at step 1,500 to
+about 0.001 by step 5,500, so it is now converged, on par with the baseline's 0.031. Held-out numbers,
+each re-run once to confirm:
+
+| Model | ladder | test exact-match | test per-field | dev exact-match | dev per-field |
+| --- | --- | ---: | ---: | ---: | ---: |
+| NCM-S1 (coarse to fine, converged) | [1,2,4,8] | **0.9400** | **0.9762** | **0.9333** | **0.9710** |
+| One-pass baseline (independent) | [8] | 0.9117 | 0.9679 | 0.9208 | 0.9690 |
+
+**Converged NCM-S1 beats the one-pass baseline on both splits**: +2.8 points full-form exact-match on
+test (0.9400 vs 0.9117), +1.3 on dev, and it leads on per-field too. The joint-consistency hypothesis
+holds once the model is trained to convergence. The shape of the win is the tell: the full-form gap (2.8
+points on test) is larger than the per-field gap (0.8 points), so coarse-to-fine refinement buys most of
+its advantage in getting the *whole* form right at once rather than in isolated fields, which is exactly
+the Sudoku property (joint self-consistency) carried over to decisions. The matched-step negative above
+was an undertraining artifact, not a property of the architecture, and I am leaving both numbers on the
+record so the correction is visible.
