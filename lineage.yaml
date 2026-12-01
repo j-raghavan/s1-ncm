@@ -1,0 +1,52 @@
+# Machine-readable lineage: every external model, dataset and codebase s1-ncm builds on, with
+# organisation, licence and role. Kept in sync with LINEAGE.md and enforced by scripts/check_lineage.py.
+# use: train | teacher | reference | eval-only. eval-only entries never feed training or a shipped artifact.
+
+codebases:
+  - name: Next-Concept Modeling (NCM)
+    repo: https://github.com/HazyResearch/ncm
+    role: the method and reference implementation I build on; its model modules and configs are the basis for my from-scratch training loop, and its released checkpoints are the Track A reproduction anchor
+    use: reference
+    organisation: Stanford HazyResearch
+    license: MIT
+    status: verified
+    source: https://github.com/HazyResearch/ncm/blob/main/LICENSE
+
+datasets:
+  - name: s1 decision data
+    hub_id: j-raghavan/s1-decision-data
+    role: the training targets for NCM-S1, reused unchanged (101,292 typed decision rows with teacher soft targets, plus the custom dev/test splits)
+    use: train
+    organisation: j-raghavan (this project's family)
+    license: mixed-permissive
+    status: verified
+    source: https://huggingface.co/datasets/j-raghavan/s1-decision-data/blob/main/DATA_CARD.md
+  - name: NCM Sudoku checkpoints and boards
+    hub_id: hazyresearch/ncm-checkpoints, hazyresearch/ncm-datasets
+    role: released NCM Sudoku tokenizer, generator and test boards, used only to reproduce the paper on AMD (Track A); never trained on
+    use: eval-only
+    organisation: Stanford HazyResearch
+    license: MIT
+    status: verified
+
+models:
+  - name: Gemma 4 26B-A4B
+    hub_id: google/gemma-4-26B-A4B-it
+    role: the teacher that labelled the s1 decision data with calibrated soft targets; reused transitively through that published data, not re-run here
+    use: teacher
+    organisation: Google
+    license: Apache-2.0
+    status: verified
+  - name: JevBench
+    hub_id: n/a
+    role: held-out evaluation only; its published predictions are the external reference the s1 family scores against
+    use: eval-only
+    organisation: JevBench authors
+    license: eval-only
+    status: verified
+
+hardware:
+  - name: EVO
+    role: the local AMD box all training and evaluation runs on; no external labelling or relabelling service is used
+    use: train
+    detail: AMD Ryzen AI Max+ 395 / Radeon 8060S (gfx1151), 124 GiB unified memory, Ubuntu 24.04, ROCm 7

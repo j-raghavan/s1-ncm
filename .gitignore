@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.venv-rocm/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# weights, data, run outputs (kept on EVO / the Hub, not in git)
+artifacts/
+_vendor/
+data/
+outputs/
+checkpoints/
+*.pt
+*.safetensors
+*.pickle
+*.log
+
+# local
+.DS_Store
+.env
