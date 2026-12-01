@@ -87,6 +87,23 @@ comparison came out the other way before NCM-S1 had converged; both numbers and 
 [COMPUTE_LOG.md](COMPUTE_LOG.md). This is a single seed on rule-based synthetic forms, measured at
 convergence.
 
+### The single-field tie-in: an honest negative
+
+The forms above are synthetic, with answers that are exact functions of a known state. To connect NCM-S1
+to the rest of the s1 family I also ran it on the real published decision rows, where each question has
+one field. At one field the coarse-to-fine hierarchy collapses and NCM-S1 is a one-pass conditional
+classifier, so this slice tests nothing about joint consistency: it tests whether a 25M model trained
+from scratch can answer the family's actual questions. It cannot. Trained on 32,490 balanced rows, it
+reaches 0.9734 accuracy on the training set and 0.3475 on held-out test, essentially chance on every task
+type. The predictions are varied rather than collapsed, so the model fits the data and fails to
+generalise: the published questions are AQuA math, MMLU, medical QA and toxicity scoring, which need
+pretrained world knowledge a from-scratch model does not have. Per-task calibration pulls the overall ECE
+from 0.485 to 0.105 but leaves accuracy untouched, a model that is less confident about being wrong. This
+misses the plan's bar and I report it rather than tune around a ceiling I cannot move without pretraining.
+It also localises the win above: coarse-to-fine buys joint consistency on learnable structured forms,
+which is orthogonal to the pretrained knowledge that real single-field decisions require. Full table in
+[COMPUTE_LOG.md](COMPUTE_LOG.md).
+
 ## The idea in one paragraph
 
 The expensive half of the parent project, having a Gemma 4 26B teacher label ~90,000 decision rows with
