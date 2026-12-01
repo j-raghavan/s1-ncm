@@ -53,11 +53,12 @@ pythonpath = ["."]
 [tool.ruff]
 line-length = 120
 target-version = "py312"
+extend-exclude = ["ncm/_ncm"]
 src = [".", "ncm", "eval", "scripts"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP"]
-ignore = ["E501", "E741", "B905"]
+ignore = ["E501", "E702", "E741", "B905"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["ncm", "api", "eval"]
