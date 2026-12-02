@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>NCM-S1 live</title>
+<meta name="description" content="A 25M-parameter System-One decision model, built with Next-Concept Modeling and trained from scratch on a single AMD iGPU, running live in your browser." />
+<style>
+  :root {
+    --bg: #0f1216; --panel: #171b21; --panel2: #1e242c; --line: #2a313b;
+    --ink: #e6e9ee; --muted: #9aa4b2; --accent: #ffd21e; --accent2: #6ea8fe;
+    --ok: #3ecf8e; --bad: #ff6b6b; --fill: #6ea8fe;
+    --radius: 12px; --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  @media (prefers-color-scheme: light) {
+    :root:not([data-theme="dark"]) {
+      --bg: #f6f7f9; --panel: #ffffff; --panel2: #f0f2f5; --line: #e2e6eb;
+      --ink: #1b2027; --muted: #5a6573; --fill: #3b82f6;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--sans); line-height: 1.5; }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 32px 16px 64px; }
+  header h1 { margin: 0 0 6px; font-size: 1.7rem; letter-spacing: -0.01em; }
+  header h1 .live { color: var(--accent); }
+  .tagline { color: var(--muted); margin: 0 0 4px; }
+  .sub { color: var(--muted); font-size: 0.9rem; margin: 0 0 20px; }
+  .sub a { color: var(--accent2); text-decoration: none; }
+  .sub a:hover { text-decoration: underline; }
+
+  #loader { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; margin-bottom: 18px; }
+  #loader[data-done="true"] { opacity: 0.7; }
+  #status { font-size: 0.92rem; }
+  .track { height: 6px; background: var(--panel2); border-radius: 4px; margin-top: 10px; overflow: hidden; }
+  #progress { height: 100%; width: 0; background: var(--accent); transition: width 0.15s ease; }
+
+  #tabs { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+  .tab { background: var(--panel); color: var(--muted); border: 1px solid var(--line); border-radius: 999px;
+         padding: 8px 16px; font-size: 0.9rem; cursor: pointer; font-family: var(--sans); }
+  .tab[data-active="true"] { color: var(--bg); background: var(--accent); border-color: var(--accent); font-weight: 600; }
+  #blurb { color: var(--muted); font-size: 0.92rem; margin: 0 0 18px; }
+
+  .grid { display: grid; grid-template-columns: 1fr 1.25fr; gap: 18px; }
+  @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; }
+  .card h2 { margin: 0 0 14px; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+
+  .control { margin-bottom: 14px; }
+  .control label { display: block; font-size: 0.82rem; color: var(--muted); margin-bottom: 6px; }
+  .control select, .toggle { width: 100%; background: var(--panel2); color: var(--ink); border: 1px solid var(--line);
+         border-radius: 8px; padding: 9px 10px; font-size: 0.92rem; font-family: var(--sans); cursor: pointer; }
+  .toggle { text-align: left; font-family: var(--mono); }
+  .toggle[data-on="true"] { color: var(--ok); border-color: var(--ok); }
+  .range-row { display: flex; align-items: center; gap: 12px; }
+  .range-row input[type="range"] { flex: 1; accent-color: var(--fill); }
+  .range-val { font-family: var(--mono); min-width: 54px; text-align: right; color: var(--ink); }
+
+  .answer { display: grid; grid-template-columns: 110px 1fr 90px 52px; align-items: center; gap: 10px;
+            padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .answer:last-child { border-bottom: none; }
+  .field-name { font-family: var(--mono); font-size: 0.82rem; color: var(--muted); }
+  .decision .key { font-weight: 700; color: var(--accent); }
+  .decision .text { color: var(--muted); font-size: 0.86rem; }
+  .confbar { height: 7px; background: var(--panel2); border-radius: 4px; overflow: hidden; }
+  .conffill { height: 100%; background: var(--fill); transition: width 0.18s ease; }
+  .confnum { font-family: var(--mono); font-size: 0.82rem; text-align: right; color: var(--muted); }
+
+  .statusline { display: flex; justify-content: space-between; align-items: center; margin-top: 14px; gap: 10px; flex-wrap: wrap; }
+  #consistency { font-size: 0.84rem; font-weight: 600; padding: 4px 12px; border-radius: 999px; }
+  #consistency[data-ok="true"] { color: var(--ok); background: color-mix(in srgb, var(--ok) 14%, transparent); }
+  #consistency[data-ok="false"] { color: var(--bad); background: color-mix(in srgb, var(--bad) 14%, transparent); }
+  #latency { color: var(--muted); font-size: 0.82rem; font-family: var(--mono); }
+
+  .note { margin-top: 26px; color: var(--muted); font-size: 0.88rem; }
+  .note strong { color: var(--ink); }
+  .note a { color: var(--accent2); text-decoration: none; }
+  .note a:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>NCM-S1 <span class="live">live</span></h1>
+    <p class="tagline">A 25M-parameter System-One decision model, trained from scratch on a single AMD iGPU, running in your browser.</p>
+    <p class="sub">The real trained model, exported to ONNX and run on your device with ONNX Runtime Web. Nothing is precomputed, no server is called. &middot;
+      <a href="https://github.com/j-raghavan/s1-ncm">repo</a> &middot;
+      <a href="https://huggingface.co/j-raghavan/s1-ncm">weights</a></p>
+  </header>
+
+  <div id="loader">
+    <div id="status">Preparing</div>
+    <div class="track"><div id="progress"></div></div>
+  </div>
+
+  <div id="tabs"></div>
+  <p id="blurb"></p>
+
+  <div class="grid">
+    <section class="card">
+      <h2>Build state</h2>
+      <div id="controls"></div>
+    </section>
+    <section class="card">
+      <h2>The decision, filled coarse to fine</h2>
+      <div id="answers"></div>
+      <div class="statusline">
+        <span id="consistency" data-ok="true">internally consistent</span>
+        <span id="latency"></span>
+      </div>
+    </section>
+  </div>
+
+  <p class="note">
+    <strong>What you are seeing.</strong> The model reads the build state and fills every field of the form at once, coarse to fine,
+    committing the coarse decision first so the finer fields stay consistent with it. On the held-out test set it gets the whole form right
+    94.0% of the time against 91.2% for a one-pass classifier that decides the fields independently; the gap is concentrated in
+    <strong>invoice approval</strong>, the hardest family (82.0% vs 73.5%). For a single-field question there is nothing to make consistent and
+    the model has no advantage, which is covered honestly in the <a href="https://github.com/j-raghavan/s1-ncm">repo</a>.
+  </p>
+</div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
