@@ -111,10 +111,9 @@ function fieldBlock(field, index) {
   field.options.forEach((o, k) => lines.push(` ${letters[k]}) ${o[1]}`));
   return lines.join("\n");
 }
-function renderContext(famKey, state) {
+function renderContext(famKey, st) {
   const fam = FAMILIES[famKey];
-  const order = fam.controls.map((c) => c.key);
-  const stateText = pyJSON(state, order);
+  const stateText = pyJSON(st, Object.keys(st));   // serialise in the state's own key order
   const blocks = fam.fields.map((f, i) => fieldBlock(f, i + 1)).join("\n\n");
   return `State:\n${stateText}\n\n${blocks}\nAnswers:`;
 }
@@ -167,9 +166,9 @@ function softmax(xs) {
   return ex.map((x) => x / z);
 }
 
-async function infer(famKey, state) {
+async function infer(famKey, st) {
   const fam = FAMILIES[famKey];
-  const ids = toPrefixIds(renderContext(famKey, state));
+  const ids = toPrefixIds(renderContext(famKey, st));
   const input = new ort.Tensor("int64", BigInt64Array.from(ids, (v) => BigInt(v)), [1, PREFIX_LEN]);
   const t0 = performance.now();
   const out = await session.run({ prefix_ids: input });
@@ -191,23 +190,24 @@ async function infer(famKey, state) {
 }
 
 // ---------------------------------------------------------------------------
-// UI
+// UI. `state` is the single source of truth: the controls and the free-text editor both write to it,
+// and the model reads whatever it holds. Editing the text box lets you type any state directly.
 // ---------------------------------------------------------------------------
-const state = {};          // current control values for the active family
 let activeFamily = "deploy_gate";
+let state = {};
+let controlEls = [];
 let running = false, queued = false;
 
-function currentState() {
-  const s = {};
-  for (const c of FAMILIES[activeFamily].controls) s[c.key] = state[c.key];
-  return s;
+function initState() {
+  state = {};
+  for (const c of FAMILIES[activeFamily].controls) state[c.key] = c.value;
 }
 
 function buildControls() {
   const panel = document.getElementById("controls");
   panel.innerHTML = "";
+  controlEls = [];
   for (const c of FAMILIES[activeFamily].controls) {
-    state[c.key] = c.value;
     const wrap = document.createElement("div");
     wrap.className = "control";
     const label = document.createElement("label");
@@ -220,30 +220,62 @@ function buildControls() {
         const opt = document.createElement("option");
         opt.value = o; opt.textContent = o; sel.appendChild(opt);
       }
-      sel.value = c.value;
-      sel.addEventListener("change", () => { state[c.key] = sel.value; scheduleRun(); });
+      sel.value = String(state[c.key]);
+      sel.addEventListener("change", () => { state[c.key] = sel.value; afterControlEdit(); });
       wrap.appendChild(sel);
+      controlEls.push({ key: c.key, set: (v) => { sel.value = String(v); } });
     } else if (c.type === "toggle") {
       const btn = document.createElement("button");
       btn.className = "toggle";
-      const paint = () => { btn.textContent = state[c.key] ? "true" : "false"; btn.dataset.on = state[c.key]; };
+      const paint = () => { btn.textContent = state[c.key] ? "true" : "false"; btn.dataset.on = !!state[c.key]; };
       paint();
-      btn.addEventListener("click", () => { state[c.key] = !state[c.key]; paint(); scheduleRun(); });
+      btn.addEventListener("click", () => { state[c.key] = !state[c.key]; paint(); afterControlEdit(); });
       wrap.appendChild(btn);
+      controlEls.push({ key: c.key, set: () => paint() });
     } else if (c.type === "range") {
       const row = document.createElement("div");
       row.className = "range-row";
       const rng = document.createElement("input");
-      rng.type = "range"; rng.min = c.min; rng.max = c.max; rng.step = c.step; rng.value = c.value;
+      rng.type = "range"; rng.min = c.min; rng.max = c.max; rng.step = c.step; rng.value = String(state[c.key]);
       const out = document.createElement("span");
-      out.className = "range-val"; out.textContent = c.value;
-      rng.addEventListener("input", () => { state[c.key] = Number(rng.value); out.textContent = rng.value; scheduleRun(); });
+      out.className = "range-val"; out.textContent = String(state[c.key]);
+      rng.addEventListener("input", () => { state[c.key] = Number(rng.value); out.textContent = rng.value; afterControlEdit(); });
       row.appendChild(rng); row.appendChild(out);
       wrap.appendChild(row);
+      controlEls.push({ key: c.key, set: (v) => { rng.value = String(v); out.textContent = String(v); } });
     }
     panel.appendChild(wrap);
   }
 }
+
+function syncControlsFromState() {
+  for (const ce of controlEls) if (ce.key in state) ce.set(state[ce.key]);
+}
+
+function renderStateEditor() {
+  const ta = document.getElementById("stateEditor");
+  if (document.activeElement === ta) return;        // don't overwrite while the user is typing
+  ta.value = JSON.stringify(state, null, 2);
+  ta.dataset.invalid = "false";
+  document.getElementById("stateError").textContent = "";
+}
+
+function onEditorInput() {
+  const ta = document.getElementById("stateEditor");
+  const err = document.getElementById("stateError");
+  let parsed;
+  try { parsed = JSON.parse(ta.value); }
+  catch { ta.dataset.invalid = "true"; err.textContent = "invalid JSON"; return; }
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+    ta.dataset.invalid = "true"; err.textContent = "the state must be a JSON object"; return;
+  }
+  ta.dataset.invalid = "false"; err.textContent = "";
+  state = parsed;
+  syncControlsFromState();
+  scheduleRun();
+}
+
+function afterControlEdit() { renderStateEditor(); scheduleRun(); }
 
 function buildTabs() {
   const tabs = document.getElementById("tabs");
@@ -255,8 +287,7 @@ function buildTabs() {
       activeFamily = key;
       document.querySelectorAll(".tab").forEach((t) => (t.dataset.active = t.textContent === FAMILIES[key].label));
       document.getElementById("blurb").textContent = FAMILIES[key].blurb;
-      buildControls();
-      scheduleRun();
+      initState(); buildControls(); renderStateEditor(); scheduleRun();
     });
     tabs.appendChild(b);
   }
@@ -287,7 +318,8 @@ async function run() {
   if (!session) return;
   running = true;
   try {
-    const result = await infer(activeFamily, currentState());
+    document.getElementById("promptView").textContent = renderContext(activeFamily, state);
+    const result = await infer(activeFamily, state);
     renderAnswers(result);
   } catch (e) {
     document.getElementById("latency").textContent = `inference error: ${e.message}`;
@@ -300,13 +332,17 @@ let debounceTimer = null;
 function scheduleRun() {
   if (running) { queued = true; return; }
   clearTimeout(debounceTimer);
-  debounceTimer = setTimeout(run, 100);
+  debounceTimer = setTimeout(run, 120);
 }
 
 async function main() {
+  initState();
   buildTabs();
   buildControls();
+  renderStateEditor();
   document.getElementById("blurb").textContent = FAMILIES[activeFamily].blurb;
+  document.getElementById("stateEditor").addEventListener("input", onEditorInput);
+  document.getElementById("stateEditor").addEventListener("blur", renderStateEditor);
   try {
     await loadModel(document.getElementById("status"), document.getElementById("progress"));
     document.getElementById("loader").dataset.done = "true";

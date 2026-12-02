@@ -72,6 +72,19 @@
   #consistency[data-ok="false"] { color: var(--bad); background: color-mix(in srgb, var(--bad) 14%, transparent); }
   #latency { color: var(--muted); font-size: 0.82rem; font-family: var(--mono); }
 
+  .editlabel { display: block; font-size: 0.78rem; color: var(--muted); margin: 18px 0 6px; }
+  #stateEditor { width: 100%; background: var(--panel2); color: var(--ink); border: 1px solid var(--line);
+                 border-radius: 8px; padding: 10px; font-family: var(--mono); font-size: 0.82rem;
+                 line-height: 1.45; resize: vertical; }
+  #stateEditor[data-invalid="true"] { border-color: var(--bad); }
+  #stateError { color: var(--bad); font-size: 0.78rem; min-height: 1.05em; margin-top: 5px; }
+
+  details#promptDetails { margin-top: 20px; }
+  details#promptDetails summary { cursor: pointer; color: var(--accent2); font-size: 0.86rem; }
+  #promptView { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px;
+                font-family: var(--mono); font-size: 0.78rem; white-space: pre-wrap; overflow-x: auto;
+                color: var(--muted); margin-top: 10px; }
+
   .note { margin-top: 26px; color: var(--muted); font-size: 0.88rem; }
   .note strong { color: var(--ink); }
   .note a { color: var(--accent2); text-decoration: none; }
@@ -100,6 +113,9 @@
     <section class="card">
       <h2>Build state</h2>
       <div id="controls"></div>
+      <label class="editlabel" for="stateEditor">Or type the state yourself (the model reads this exact structure)</label>
+      <textarea id="stateEditor" spellcheck="false" rows="7"></textarea>
+      <div id="stateError"></div>
     </section>
     <section class="card">
       <h2>The decision, filled coarse to fine</h2>
@@ -111,6 +127,16 @@
     </section>
   </div>
 
+  <details id="promptDetails">
+    <summary>Show the exact prompt the model reads</summary>
+    <pre id="promptView"></pre>
+  </details>
+
+  <p class="note">
+    <strong>Typing your own state.</strong> You can edit the state box above freely. The model was trained only on these three
+    decision schemas, so it reads the keys and value ranges it learned; sensible edits (a different scan result, a larger amount)
+    stay in distribution, while keys or questions it never saw are outside what a 25M from-scratch model can handle.
+  </p>
   <p class="note">
     <strong>What you are seeing.</strong> The model reads the build state and fills every field of the form at once, coarse to fine,
     committing the coarse decision first so the finer fields stay consistent with it. On the held-out test set it gets the whole form right
