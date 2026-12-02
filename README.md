@@ -97,6 +97,12 @@ comparison came out the other way before NCM-S1 had converged; both numbers and 
 [COMPUTE_LOG.md](COMPUTE_LOG.md). This is a single seed on rule-based synthetic forms, measured at
 convergence.
 
+The win is concentrated where it should be. Broken out by family on the held-out test set, deploy-gate
+and SLA triage saturate at 100% for both models, and the whole gap comes from invoice approval, the
+hardest and most interdependent family, where coarse-to-fine beats one-pass 82.0% to 73.5% (+8.5
+points). There is a runnable walkthrough of a single deploy-gate decision, filled coarse to fine and
+read field by field, in [examples/](examples/README.md).
+
 ### The single-field tie-in: an honest negative
 
 The forms above are synthetic, with answers that are exact functions of a known state. To connect NCM-S1
@@ -142,6 +148,7 @@ not where I expect it to win.
 | `ncm/` | the NCM-S1 model and training loop (tokenizer, Next-Concept generator, decision readout) |
 | `eval/` | the JevBench and custom scorer and per-task calibration, carried over from the parent |
 | `api/` | the `/v1/decisions` server, with the NCM model behind it |
+| `examples/` | a runnable worked example: the CI/CD deploy gate, one whole decision filled coarse to fine |
 | `scripts/` | EVO setup, checkpoint download, the provenance gate |
 | `MODEL_CARD.md` | NCM-S1: what it is, its size, how it was trained, and the held-out results |
 | `COMPUTE_LOG.md` | every run on EVO and its wall-clock |
