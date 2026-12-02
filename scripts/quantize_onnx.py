@@ -20,7 +20,10 @@ def main() -> int:
 
     from onnxruntime.quantization import QuantType, quantize_dynamic
 
-    quantize_dynamic(args.inp, args.out, weight_type=QuantType.QInt8)
+    # MatMul only. Quantizing Conv emits ConvInteger, which ONNX Runtime Web's wasm backend does not
+    # implement, so the browser would fail to run it; the Conv weights here are tiny, so leaving them in
+    # float costs almost nothing in size and keeps the graph to ops the web runtime supports.
+    quantize_dynamic(args.inp, args.out, weight_type=QuantType.QInt8, op_types_to_quantize=["MatMul"])
     print(f"[quantize] wrote {args.out} ({os.path.getsize(args.out) / 1e6:.1f} MB)")
     return 0
 
