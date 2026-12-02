@@ -88,11 +88,12 @@ def show_one(cfg, codec, gen, form: dict, device: str) -> None:
         print(f"    {k}: {v}")
     fields = answer_form(cfg, codec, gen, form, device)
     print("\nNCM-S1 fills the whole form at once (coarse to fine):\n")
-    print(f"    {'field':<13}{'decision':<26}{'conf':>6}   {'gold':<12}")
-    print(f"    {'-' * 13}{'-' * 26}{'-' * 6}   {'-' * 12}")
+    print(f"    {'field':<13}{'decision':<42}{'conf':>6}   {'gold':<10}")
+    print(f"    {'-' * 13}{'-' * 42}{'-' * 6}   {'-' * 10}")
     for f in fields:
         mark = "ok" if f["key"] == f["gold_key"] else "MISS"
-        print(f"    {f['name']:<13}{f['key'] + ' (' + f['text'] + ')':<26}{f['confidence'] * 100:>5.1f}%   {f['gold_key']:<8} {mark}")
+        dec = f"{f['key']} ({f['text']})"
+        print(f"    {f['name']:<13}{dec:<42}{f['confidence'] * 100:>5.1f}%   {f['gold_key']:<10}{mark}")
     print(f"\n    internally consistent: {'yes' if not is_contradiction(fields) else 'NO (ship + blocker)'}")
 
 
@@ -182,13 +183,13 @@ def main() -> int:
     print("\n" + "=" * 72)
     print(f"Held-out {a.split} set ({len(meta)} forms): full-form exact-match (every field right at once)")
     print("=" * 72)
-    header = f"    {'model':<26}" + "".join(f"{f:>16}" for f in fams) + f"{'overall':>16}"
+    header = f"    {'model':<26}" + "".join(f"{f:>18}" for f in fams) + f"{'overall':>18}"
     print(header)
-    print(f"    {'-' * (26 + 16 * (len(fams) + 1))}")
-    print(f"    {'NCM-S1 (coarse to fine)':<26}" + "".join(f"{ncm_fam[f] * 100:>15.1f}%" for f in fams) + f"{ncm_all * 100:>15.1f}%")
-    print(f"    {'one-pass baseline':<26}" + "".join(f"{base_fam[f] * 100:>15.1f}%" for f in fams) + f"{base_all * 100:>15.1f}%")
-    print(f"\nThe gap is concentrated in the harder families: the easy one saturates for both models,")
-    print(f"and coarse-to-fine pulls ahead where the fields genuinely have to agree with each other.")
+    print(f"    {'-' * (26 + 18 * (len(fams) + 1))}")
+    print(f"    {'NCM-S1 (coarse to fine)':<26}" + "".join(f"{ncm_fam[f] * 100:>17.1f}%" for f in fams) + f"{ncm_all * 100:>17.1f}%")
+    print(f"    {'one-pass baseline':<26}" + "".join(f"{base_fam[f] * 100:>17.1f}%" for f in fams) + f"{base_all * 100:>17.1f}%")
+    print("\nThe gap is concentrated in the harder families: the easy ones saturate for both models,")
+    print("and coarse-to-fine pulls ahead where the fields genuinely have to agree with each other.")
     print(f"deploy-gate self-contradiction (ship with a blocker named): "
           f"NCM-S1 {ncm_contra * 100:.1f}%, one-pass {base_contra * 100:.1f}%.")
     return 0

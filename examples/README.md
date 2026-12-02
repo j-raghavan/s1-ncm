@@ -48,11 +48,11 @@ State:
 
 NCM-S1 fills the whole form at once (coarse to fine):
 
-    field        decision                    conf   gold
-    gate         rollback (Revert, the change is unsafe)  100.0%   rollback  ok
-    severity     3 (severe)                   99.8%   3         ok
-    blocker      security (Security scan)    100.0%   security  ok
-    needs_review true (A human must review it)100.0%   true      ok
+    field        decision                                    conf   gold
+    gate         rollback (Revert, the change is unsafe)   100.0%   rollback  ok
+    severity     3 (severe)                                 99.8%   3         ok
+    blocker      security (Security scan)                  100.0%   security  ok
+    needs_review true (A human must review it)             100.0%   true      ok
 
     internally consistent: yes
 ```
