@@ -30,6 +30,21 @@ CONFIGS = {
 }
 SUBFOLDER = {"ncm-s1": "ncm-s1", "baseline": "baseline", "single": "ncm-s1-single"}
 
+# The model-card metadata block. The Hub reads this to render the license, tags and dataset link; without
+# it the card shows no metadata and the Hub warns. My code is Apache-2.0 (NCM credited MIT in the card).
+FRONTMATTER = """---
+license: apache-2.0
+tags:
+- next-concept-modeling
+- decision-model
+- system-one
+- s1
+datasets:
+- j-raghavan/s1-decision-data
+---
+
+"""
+
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -40,11 +55,12 @@ def main() -> int:
     ap.add_argument("--token", default=None, help="HF write token (else HF_TOKEN env or a prior login)")
     ap.add_argument("--private", action="store_true", help="create the repo private (default public)")
     ap.add_argument("--dry-run", action="store_true", help="stage the upload layout locally and stop")
+    ap.add_argument("--readme-only", action="store_true", help="rebuild and upload only the README (model card), leaving the weights untouched")
     args = ap.parse_args()
 
     models = {k: v for k, v in (("ncm-s1", args.ncm_s1), ("baseline", args.baseline), ("single", args.single)) if v}
-    if not models:
-        ap.error("give at least one of --ncm-s1 / --baseline / --single")
+    if not models and not args.readme_only:
+        ap.error("give at least one of --ncm-s1 / --baseline / --single (or --readme-only)")
     for name, ckpt in models.items():
         for f in ("tokenizer.pt", "generator.pt"):
             if not (ckpt / f).exists():
@@ -68,7 +84,7 @@ def main() -> int:
         "gen = ncm_build.build_generator(cfg, codec); gen.load_state_dict(torch.load(f'{d}/ncm-s1/generator.pt')['model'])\n"
         "```\n\n"
     )
-    readme = load_note + card
+    readme = FRONTMATTER + load_note + card
 
     if args.dry_run:
         stage = ROOT / "outputs" / "_hf_stage"
@@ -94,6 +110,9 @@ def main() -> int:
     api.create_repo(args.repo, repo_type="model", private=args.private, exist_ok=True)
     api.upload_file(path_or_fileobj=readme.encode("utf-8"), path_in_repo="README.md",
                     repo_id=args.repo, repo_type="model")
+    if args.readme_only:
+        print(f"[publish] README (model card) updated: https://huggingface.co/{args.repo}")
+        return 0
     for name, ckpt in models.items():
         sub = SUBFOLDER[name]
         for f in ("tokenizer.pt", "generator.pt"):
