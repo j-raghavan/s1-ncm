@@ -1,5 +1,15 @@
 # s1-ncm: a System One decision model built with Next-Concept Modeling
 
+[![CI](https://img.shields.io/github/actions/workflow/status/j-raghavan/s1-ncm/ci.yml?branch=main&label=CI&logo=githubactions&logoColor=white)](https://github.com/j-raghavan/s1-ncm/actions/workflows/ci.yml)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+[![Model on Hugging Face](https://img.shields.io/badge/%F0%9F%A4%97%20Hugging%20Face-Model-FFD21E)](https://huggingface.co/j-raghavan/s1-ncm)
+[![HF downloads](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fhuggingface.co%2Fapi%2Fmodels%2Fj-raghavan%2Fs1-ncm&query=%24.downloads&label=downloads&logo=huggingface&logoColor=white&color=FFD21E)](https://huggingface.co/j-raghavan/s1-ncm)
+[![HF likes](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fhuggingface.co%2Fapi%2Fmodels%2Fj-raghavan%2Fs1-ncm&query=%24.likes&label=likes&logo=huggingface&logoColor=white&color=FFD21E)](https://huggingface.co/j-raghavan/s1-ncm)
+
+*Typed, calibrated decisions answered as a whole form at once, coarse to fine, trained from scratch on a single AMD iGPU.*
+
+**[Weights on Hugging Face](https://huggingface.co/j-raghavan/s1-ncm)** · **[NCM paper](https://arxiv.org/abs/2610.14162)** · **[decision data](https://huggingface.co/datasets/j-raghavan/s1-decision-data)**
+
 I built [s1](https://github.com/j-raghavan/s1-decision-model) as a calibrated System One decision model:
 fast typed decisions (`choice`, `score`, `yes/no`) over text or JSON, each with a calibrated
 probability, read straight from a model's logits in one forward pass. Then in
@@ -105,8 +115,8 @@ which is orthogonal to the pretrained knowledge that real single-field decisions
 [COMPUTE_LOG.md](COMPUTE_LOG.md).
 
 All three trained models (NCM-S1, the one-pass baseline, and the single-field model) are on the Hub at
-[j-raghavan/s1-ncm](https://huggingface.co/j-raghavan/s1-ncm), each with the config it was trained with,
-and load back through `ncm.ncm_build`.
+[j-raghavan/s1-ncm](https://huggingface.co/j-raghavan/s1-ncm), about 645 MB in all, each with the config
+it was trained with, and load back through `ncm.ncm_build`.
 
 ## The idea in one paragraph
 
