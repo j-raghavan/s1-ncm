@@ -104,6 +104,10 @@ It also localises the win above: coarse-to-fine buys joint consistency on learna
 which is orthogonal to the pretrained knowledge that real single-field decisions require. Full table in
 [COMPUTE_LOG.md](COMPUTE_LOG.md).
 
+All three trained models (NCM-S1, the one-pass baseline, and the single-field model) are on the Hub at
+[j-raghavan/s1-ncm](https://huggingface.co/j-raghavan/s1-ncm), each with the config it was trained with,
+and load back through `ncm.ncm_build`.
+
 ## The idea in one paragraph
 
 The expensive half of the parent project, having a Gemma 4 26B teacher label ~90,000 decision rows with
