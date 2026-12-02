@@ -33,3 +33,11 @@ anchor the Track A reproduction and never touch training.
 
 All training and evaluation runs on **EVO**, my local AMD Ryzen AI Max+ 395 / Radeon 8060S box, under
 ROCm 7. No external labelling or relabelling service is involved.
+
+## The live demo
+
+The in-browser demo ([docs/](docs/), hosted at https://j-raghavan.github.io/s1-ncm/) runs the real
+NCM-S1 model on the viewer's own device. The trained weights are exported to ONNX and executed with
+**ONNX Runtime Web** (Microsoft, MIT); the decision context is tokenised in the browser with
+**gpt-tokenizer** (MIT), which I verified reproduces the GPT-2 tokenizer the model trained with exactly.
+No input or decision ever leaves the page.

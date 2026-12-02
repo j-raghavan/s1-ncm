@@ -5,10 +5,11 @@
 [![Model on Hugging Face](https://img.shields.io/badge/%F0%9F%A4%97%20Hugging%20Face-Model-FFD21E)](https://huggingface.co/j-raghavan/s1-ncm)
 [![HF downloads](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fhuggingface.co%2Fapi%2Fmodels%2Fj-raghavan%2Fs1-ncm&query=%24.downloads&label=downloads&logo=huggingface&logoColor=white&color=FFD21E)](https://huggingface.co/j-raghavan/s1-ncm)
 [![HF likes](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fhuggingface.co%2Fapi%2Fmodels%2Fj-raghavan%2Fs1-ncm&query=%24.likes&label=likes&logo=huggingface&logoColor=white&color=FFD21E)](https://huggingface.co/j-raghavan/s1-ncm)
+[![Live demo](https://img.shields.io/badge/demo-run%20it%20live-brightgreen?logo=onnx&logoColor=white)](https://j-raghavan.github.io/s1-ncm/)
 
 *Typed, calibrated decisions answered as a whole form at once, coarse to fine, trained from scratch on a single AMD iGPU.*
 
-**[Weights on Hugging Face](https://huggingface.co/j-raghavan/s1-ncm)** · **[NCM paper](https://arxiv.org/abs/2610.14162)** · **[decision data](https://huggingface.co/datasets/j-raghavan/s1-decision-data)**
+**[Try it live](https://j-raghavan.github.io/s1-ncm/)** (the real model, in your browser) · **[Weights on Hugging Face](https://huggingface.co/j-raghavan/s1-ncm)** · **[NCM paper](https://arxiv.org/abs/2610.14162)** · **[decision data](https://huggingface.co/datasets/j-raghavan/s1-decision-data)**
 
 I built [s1](https://github.com/j-raghavan/s1-decision-model) as a calibrated System One decision model:
 fast typed decisions (`choice`, `score`, `yes/no`) over text or JSON, each with a calibrated

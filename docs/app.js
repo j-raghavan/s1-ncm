@@ -8,7 +8,7 @@ import * as ort from "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/o
 import { encode } from "https://esm.sh/gpt-tokenizer@2.9.0/encoding/r50k_base";
 
 // The int8-quantised NCM-S1 graph lives on the Hugging Face model repo (CORS-enabled, built for big files).
-const MODEL_URL = "https://huggingface.co/j-raghavan/s1-ncm/resolve/main/web/ncm-s1-int8.onnx";
+const MODEL_URL = "https://huggingface.co/j-raghavan/s1-ncm/resolve/main/web/ncm-s1-int8.onnx?v=2";
 const PREFIX_LEN = 256;
 const PAD_ID = 50257;                 // GPT-2 <|pad|>, the prefix pad the generator masks
 const LETTER_ID = {};                 // A..Z -> single GPT-2 token id (A=32 ... Z=57)

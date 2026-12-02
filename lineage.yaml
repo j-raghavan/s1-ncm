@@ -45,6 +45,24 @@ models:
     license: eval-only
     status: verified
 
+web_runtime:
+  - name: ONNX Runtime Web
+    repo: https://github.com/microsoft/onnxruntime
+    role: runs the exported NCM-S1 graph in the browser for the live demo (docs/), entirely on the viewer's device, so no decision or input ever leaves the page
+    use: reference
+    organisation: Microsoft
+    license: MIT
+    status: verified
+    source: https://github.com/microsoft/onnxruntime/blob/main/LICENSE
+  - name: gpt-tokenizer
+    repo: https://github.com/niieani/gpt-tokenizer
+    role: GPT-2 (r50k_base) byte-pair tokenisation in the browser for the live demo, verified to match the training tokenizer exactly
+    use: reference
+    organisation: niieani
+    license: MIT
+    status: verified
+    source: https://github.com/niieani/gpt-tokenizer/blob/main/LICENSE
+
 hardware:
   - name: EVO
     role: the local AMD box all training and evaluation runs on; no external labelling or relabelling service is used
