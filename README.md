@@ -9,7 +9,17 @@
 
 *Typed, calibrated decisions answered as a whole form at once, coarse to fine, trained from scratch on a single AMD iGPU.*
 
-**[Try it live](https://j-raghavan.github.io/s1-ncm/)** (the real model, in your browser) · **[Weights on Hugging Face](https://huggingface.co/j-raghavan/s1-ncm)** · **[NCM paper](https://arxiv.org/abs/2610.14162)** · **[decision data](https://huggingface.co/datasets/j-raghavan/s1-decision-data)**
+<p align="center">
+  <a href="https://j-raghavan.github.io/s1-ncm/">
+    <img src="docs/ncm-s1-demo.gif" alt="NCM-S1 filling a deploy-gate form and then an invoice-approval form live in the browser, coarse to fine" width="760">
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://j-raghavan.github.io/s1-ncm/"><img src="https://img.shields.io/badge/%E2%96%B6%20Try%20the%20live%20demo-the%20real%20model%2C%20in%20your%20browser-FFD21E?style=for-the-badge&labelColor=0f1216" alt="Try the live demo: the real model, in your browser"></a>
+</p>
+
+**[Weights on Hugging Face](https://huggingface.co/j-raghavan/s1-ncm)** · **[NCM paper](https://arxiv.org/abs/2610.14162)** · **[decision data](https://huggingface.co/datasets/j-raghavan/s1-decision-data)**
 
 I built [s1](https://github.com/j-raghavan/s1-decision-model) as a calibrated System One decision model:
 fast typed decisions (`choice`, `score`, `yes/no`) over text or JSON, each with a calibrated
@@ -29,6 +39,18 @@ not speed. A plain classifier answers a form in one pass but decides each field 
 contradict itself (gate: ship, yet blocker: security); generating coarse to fine lets later fields agree
 with the committed ones, so the whole form comes out consistent. That is what I am building here, and I
 am training it from scratch on my own AMD hardware.
+
+## Try it yourself
+
+I exported the trained model to ONNX and run it, unchanged, in the browser with
+[ONNX Runtime Web](https://onnxruntime.ai/docs/tutorials/web/): no server, nothing precomputed. The
+weights download once (about 55 MB, then cached) and every decision is computed on your own device.
+Pick one of the three decision families, set the state with the controls or type the JSON in directly,
+and the model fills the whole form at once, coarse to fine, with a calibrated probability on each field
+and a flag the moment it would contradict itself. A full form comes back in about a second on a laptop.
+
+**[Open the live demo](https://j-raghavan.github.io/s1-ncm/)**, or read how it is wired together in
+[LINEAGE.md](LINEAGE.md).
 
 ## Where this stands
 
