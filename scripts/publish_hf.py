@@ -45,6 +45,22 @@ datasets:
 
 """
 
+# A short landing note at the very top of the card: what it is and a link to the live in-browser demo,
+# with the recorded GIF (served from the Pages site). This sits above the load snippet and the model card.
+LANDING = """# NCM-S1
+
+A System One decision model built with Next-Concept Modeling, trained from scratch on a single AMD iGPU.
+It reads a decision context and fills a whole structured form at once, coarse to fine, so the fields come
+out mutually consistent, each with its own calibrated probability.
+
+**[Run it live in your browser](https://j-raghavan.github.io/s1-ncm/)** (the real model, exported to ONNX
+and computed on your device, nothing precomputed), alongside the full
+**[code and training repo](https://github.com/j-raghavan/s1-ncm)**.
+
+[![NCM-S1 filling a deploy-gate form and then an invoice-approval form live in the browser, coarse to fine](https://j-raghavan.github.io/s1-ncm/ncm-s1-demo.gif)](https://j-raghavan.github.io/s1-ncm/)
+
+"""
+
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -84,7 +100,7 @@ def main() -> int:
         "gen = ncm_build.build_generator(cfg, codec); gen.load_state_dict(torch.load(f'{d}/ncm-s1/generator.pt')['model'])\n"
         "```\n\n"
     )
-    readme = FRONTMATTER + load_note + card
+    readme = FRONTMATTER + LANDING + load_note + card
 
     if args.dry_run:
         stage = ROOT / "outputs" / "_hf_stage"
